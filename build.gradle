@@ -1,0 +1,71 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '3.5.11'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.msgpipeline'
+version = '0.0.1'
+description = 'Demo project for Spring Boot'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(17)
+	}
+}
+
+configurations {
+	compileOnly {
+		extendsFrom annotationProcessor
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	// Spring Boot para AWS Lambda — adaptador que conecta Lambda con Spring
+	implementation 'org.springframework.cloud:spring-cloud-function-adapter-aws:4.2.0'
+	// Spring Boot Starter (inyección de dependencias, autoconfiguración)
+	implementation 'org.springframework.boot:spring-boot-starter'
+	// SDK de AWS para Java v2 — cliente de DynamoDB
+	implementation 'software.amazon.awssdk:dynamodb:2.29.0'
+	// Jackson — librería para serializar/deserializar JSON
+	implementation 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+	// AWS Lambda Java Core — clases base para el handler del Lambda
+	implementation 'com.amazonaws:aws-lambda-java-core:1.2.3'
+	// AWS Lambda Java Events — modelos de eventos SQS que Lambda recibe
+	implementation 'com.amazonaws:aws-lambda-java-events:3.14.0'
+	// Lombok — reduce código repetitivo (getters, setters, constructores)
+	compileOnly 'org.projectlombok:lombok:1.18.36'
+	annotationProcessor 'org.projectlombok:lombok:1.18.36'
+}
+
+// Tarea para generar un JAR 'gordo' (fat JAR) que incluye todas las dependencias
+// AWS Lambda necesita un archivo JAR con todo incluido
+tasks.named('jar') {
+	// Manifiesto: indica cuál es la clase principal del JAR
+	manifest {
+		attributes(
+			'Main-Class': 'com.msgpipeline.MsgPipelineApplication',
+			'Start-Class': 'com.msgpipeline.MsgPipelineApplication'
+		)
+	}
+}
+// Deshabilitar el JAR por default y usar el fat JAR de Spring Boot
+bootJar {
+	archiveFileName = 'msg-pipeline-processor.jar'
+}
+
+tasks.register('lambdaJar', Jar) {
+    archiveFileName = 'msg-pipeline-lambda.jar'
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.collect {
+            it.isDirectory() ? it : zipTree(it)
+        }
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
